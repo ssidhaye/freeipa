@@ -197,10 +197,15 @@ class KRAInstance(DogtagInstance):
             cfg['pki_token_name'] = ca.token_name
             cfg['pki_token_password'] = self.token_password
             cfg['pki_sslserver_token'] = 'internal'
-            # Require OAEP for nfast devices as they do not support
-            # PKCS1v15.
+            # Require OAEP for HSMs that do not support PKCS1v15 key
+            # transport: nCipher nFast, and Thales Luna / SafeNet, whose
+            # PKCS#11 library is installed under a lunaclient directory.
+            # The KRA must agree with the client on the padding, so this
+            # has to be set at spawn time rather than left to the
+            # client-side fallback in ipaclient/plugins/vault.py.
             (_unused, token_library_path) = lookup_hsm_configuration(api)
-            if 'nfast' in token_library_path:
+            token_library = (token_library_path or '').lower()
+            if any(hsm in token_library for hsm in ('nfast', 'luna')):
                 cfg['pki_use_oaep_rsa_keywrap'] = True
 
         (ipa_key_algorithm, ipa_key_size) = (
